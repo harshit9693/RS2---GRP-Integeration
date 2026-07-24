@@ -91,12 +91,12 @@ const INITIAL_COMPLAINTS = [
 ];
 
 const INITIAL_USERS = [
-  { id: "u1", hrms: "GRP10234", name: "Ravi Sharma", mobile: "9876500011", email: "r.sharma@grp.gov.in", role: "GRP Inspector", zone: "EC", division: "SEE", status: "Active", created: "12/03/2024" },
-  { id: "u2", hrms: "GRP10561", name: "Ananya Banerjee", mobile: "9876500022", email: "a.banerjee@grp.gov.in", role: "Sub Inspector", zone: "ER", division: "HWH", status: "Active", created: "04/06/2024" },
-  { id: "u3", hrms: "GRP11092", name: "Vikas Chauhan", mobile: "9876500033", email: "v.chauhan@grp.gov.in", role: "Control Room Operator", zone: "NR", division: "DLI", status: "Active", created: "21/08/2024" },
-  { id: "u4", hrms: "GRP11347", name: "Priya Iyer", mobile: "9876500044", email: "p.iyer@grp.gov.in", role: "Constable", zone: "SR", division: "MAS", status: "Inactive", created: "02/11/2024" },
-  { id: "u5", hrms: "GRP11809", name: "Deepak More", mobile: "9876500055", email: "d.more@grp.gov.in", role: "Sub Inspector", zone: "WR", division: "BCT", status: "Active", created: "15/01/2025" },
-  { id: "u6", hrms: "GRP12220", name: "Yamini Rao", mobile: "9876500066", email: "y.rao@grp.gov.in", role: "Constable", zone: "SEC", division: "BZA", status: "Active", created: "27/02/2025" },
+  { id: "u1", name: "Ravi Sharma", mobile: "9876500011", email: "r.sharma@grp.gov.in", role: "GRP Inspector", zone: "EC", division: "SEE", status: "Active", created: "12/03/2024" },
+  { id: "u2", name: "Ananya Banerjee", mobile: "9876500022", email: "a.banerjee@grp.gov.in", role: "Sub Inspector", zone: "ER", division: "HWH", status: "Active", created: "04/06/2024" },
+  { id: "u3", name: "Vikas Chauhan", mobile: "9876500033", email: "v.chauhan@grp.gov.in", role: "Control Room Operator", zone: "NR", division: "DLI", status: "Active", created: "21/08/2024" },
+  { id: "u4", name: "Priya Iyer", mobile: "9876500044", email: "p.iyer@grp.gov.in", role: "Constable", zone: "SR", division: "MAS", status: "Inactive", created: "02/11/2024" },
+  { id: "u5", name: "Deepak More", mobile: "9876500055", email: "d.more@grp.gov.in", role: "Sub Inspector", zone: "WR", division: "BCT", status: "Active", created: "15/01/2025" },
+  { id: "u6", name: "Yamini Rao", mobile: "9876500066", email: "y.rao@grp.gov.in", role: "Constable", zone: "SEC", division: "BZA", status: "Active", created: "27/02/2025" },
 ];
 
 const NAV = [
@@ -113,7 +113,7 @@ function fmtDT(s) { const dt = parseDT(s); return dt.toLocaleString("en-IN", { d
 function fmtD(s) { const dt = parseDT(s); return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); }
 function startOfDay(dt) { const x = new Date(dt); x.setHours(0, 0, 0, 0); return x; }
 function addDays(dt, n) { const x = new Date(dt); x.setDate(x.getDate() + n); return x; }
-function statusLabel(s) { return { pending: "Pending", fir: "FIR Registered", action: "Action Taken", "no-action": "No Action" }[s] || s; }
+function statusLabel(s) { return { pending: "Pending", fir: "FIR Registered", action: "Action Taken", "no-action": "Zero FIR Registered" }[s] || s; }
 function isEmpty(v) { return v === undefined || v === null || v === ""; }
 
 function StatusBadge({ status }) {
@@ -223,9 +223,9 @@ export default function App() {
     const f = e.target;
     const pw = f.password.value, pw2 = f.password2.value;
     if (pw !== pw2) { pushToast("Passwords do not match", "x"); return; }
-    if (!f.name.value || !f.hrms.value || !f.mobile.value || !f.role.value || !f.zone.value) { pushToast("Please fill all required fields", "x"); return; }
+    if (!f.name.value || !f.mobile.value || !f.role.value || !f.zone.value) { pushToast("Please fill all required fields", "x"); return; }
     const newUser = {
-      id: "u" + (users.length + 1), hrms: f.hrms.value, name: f.name.value, mobile: f.mobile.value,
+      id: "u" + Date.now(), name: f.name.value, mobile: f.mobile.value,
       email: f.email.value || "—", role: f.role.value, zone: f.zone.value, division: f.division.value || "—",
       status: "Active", created: new Date(2026, 6, 23).toLocaleDateString("en-GB"),
     };
@@ -234,10 +234,10 @@ export default function App() {
     f.reset();
   }
 
-  /* ---------- Edit user ---------- */
+  /* ---------- Edit user (popup) ---------- */
   function startEditUser(user) {
     setEditingUserId(user.id);
-    setEditDraft({ ...user });
+    setEditDraft({ ...user, newPassword: "", confirmPassword: "" });
   }
   function cancelEditUser() {
     setEditingUserId(null);
@@ -247,12 +247,23 @@ export default function App() {
     setEditDraft((prev) => ({ ...prev, [field]: value }));
   }
   function saveEditUser() {
-    if (!editDraft.name || !editDraft.hrms || !editDraft.mobile || !editDraft.role || !editDraft.zone) {
+    if (!editDraft.name || !editDraft.mobile || !editDraft.role || !editDraft.zone) {
       pushToast("Please fill all required fields", "x");
       return;
     }
-    setUsers((prev) => prev.map((u) => (u.id === editingUserId ? { ...editDraft } : u)));
-    pushToast(`User "${editDraft.name}" updated successfully`, "check");
+    if (editDraft.newPassword || editDraft.confirmPassword) {
+      if (editDraft.newPassword !== editDraft.confirmPassword) {
+        pushToast("New password and confirmation do not match", "x");
+        return;
+      }
+      if (editDraft.newPassword.length < 4) {
+        pushToast("Password must be at least 4 characters", "x");
+        return;
+      }
+    }
+    const { newPassword, confirmPassword, ...cleanUser } = editDraft;
+    setUsers((prev) => prev.map((u) => (u.id === editingUserId ? { ...cleanUser } : u)));
+    pushToast(editDraft.newPassword ? `User "${editDraft.name}" updated and password changed` : `User "${editDraft.name}" updated successfully`, "check");
     setEditingUserId(null);
     setEditDraft(null);
   }
@@ -405,7 +416,7 @@ function Dashboard({ dashFilter, setDashFilter, dashList, dashMetrics, goTab, vi
     { label: "Pending", count: m.pending, color: "var(--amber-500)" },
     { label: "FIR Registered", count: m.fir, color: "var(--red-500)" },
     { label: "Action Taken", count: m.action, color: "var(--green-600)" },
-    { label: "No Action", count: m.noAction, color: "var(--slate-500)" },
+    { label: "Zero FIR Registered", count: m.noAction, color: "var(--slate-500)" },
   ];
   let acc = 0;
   const gradParts = donutData.map((seg) => {
@@ -445,7 +456,7 @@ function Dashboard({ dashFilter, setDashFilter, dashList, dashMetrics, goTab, vi
         <div className="metric-card"><div className="mi" style={{ background: "var(--amber-100)", color: "#8a6614" }}><Icon name="clock" /></div><div className="mv" style={{ color: "#8a6614" }}>{m.pending}</div><div className="ml">Pending Review</div></div>
         <div className="metric-card"><div className="mi" style={{ background: "var(--red-100)", color: "#a12727" }}><Icon name="shield" /></div><div className="mv" style={{ color: "#a12727" }}>{m.fir}</div><div className="ml">FIR Registered</div></div>
         <div className="metric-card"><div className="mi" style={{ background: "var(--green-100)", color: "#1e6e46" }}><Icon name="check" /></div><div className="mv" style={{ color: "#1e6e46" }}>{m.action}</div><div className="ml">Action Taken</div></div>
-        <div className="metric-card"><div className="mi" style={{ background: "var(--slate-100)", color: "#48586a" }}><Icon name="x" /></div><div className="mv" style={{ color: "#48586a" }}>{m.noAction}</div><div className="ml">No Action</div></div>
+        <div className="metric-card"><div className="mi" style={{ background: "var(--slate-100)", color: "#48586a" }}><Icon name="x" /></div><div className="mv" style={{ color: "#48586a" }}>{m.noAction}</div><div className="ml">Zero FIR Registered</div></div>
       </div>
 
       <div className="chart-row">
@@ -569,7 +580,7 @@ function ComplaintDetail({ complaint: c, goTab, pendingAction, selectAction, can
   const actions = [
     { key: "fir", label: "FIR Registered", icon: "shield", cls: "fir" },
     { key: "action", label: "Action Taken", icon: "check", cls: "action" },
-    { key: "no-action", label: "No Action", icon: "x", cls: "no-action" },
+    { key: "no-action", label: "Zero FIR Registered", icon: "x", cls: "no-action" },
   ];
   const isLocked = c.status !== "pending";
   const lastEntry = c.timeline[c.timeline.length - 1];
@@ -703,12 +714,59 @@ function ComplaintDetail({ complaint: c, goTab, pendingAction, selectAction, can
   );
 }
 
+/* ================= EDIT USER MODAL ================= */
+function EditUserModal({ editDraft, updateEditDraft, saveEditUser, cancelEditUser }) {
+  if (!editDraft) return null;
+  return (
+    <div className="modal-overlay" onClick={cancelEditUser}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="section-title" style={{ margin: 0 }}><Icon name="edit" /> Edit User</div>
+          <button className="modal-close" onClick={cancelEditUser}><Icon name="x" /></button>
+        </div>
+        <div className="modal-body">
+          <div className="form-grid">
+            <div className="form-group"><label>Full Name <span className="req">*</span></label><input value={editDraft.name} onChange={(e) => updateEditDraft("name", e.target.value)} /></div>
+            <div className="form-group"><label>Mobile Number <span className="req">*</span></label><input maxLength={10} value={editDraft.mobile} onChange={(e) => updateEditDraft("mobile", e.target.value)} /></div>
+            <div className="form-group"><label>Email ID</label><input type="email" value={editDraft.email} onChange={(e) => updateEditDraft("email", e.target.value)} /></div>
+            <div className="form-group"><label>Role <span className="req">*</span></label>
+              <select value={editDraft.role} onChange={(e) => updateEditDraft("role", e.target.value)}>
+                <option>GRP Inspector</option><option>Sub Inspector</option><option>Control Room Operator</option><option>Constable</option><option>Admin</option>
+              </select>
+            </div>
+            <div className="form-group"><label>Zone <span className="req">*</span></label>
+              <select value={editDraft.zone} onChange={(e) => updateEditDraft("zone", e.target.value)}>
+                {ZONES.map((z) => <option key={z}>{z}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label>Division <span className="req">*</span></label><input value={editDraft.division} onChange={(e) => updateEditDraft("division", e.target.value)} /></div>
+            <div className="form-group"><label>Status</label>
+              <select value={editDraft.status} onChange={(e) => updateEditDraft("status", e.target.value)}>
+                <option>Active</option><option>Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div className="modal-divider"><Icon name="lock" /><span>Change Password (optional)</span></div>
+          <div className="form-grid">
+            <div className="form-group"><label>New Password</label><input type="password" value={editDraft.newPassword} onChange={(e) => updateEditDraft("newPassword", e.target.value)} placeholder="Leave blank to keep unchanged" /></div>
+            <div className="form-group"><label>Confirm New Password</label><input type="password" value={editDraft.confirmPassword} onChange={(e) => updateEditDraft("confirmPassword", e.target.value)} placeholder="Re-enter new password" /></div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-primary" onClick={saveEditUser}><Icon name="check" /> Save Changes</button>
+          <button className="btn" onClick={cancelEditUser}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ================= CREATE USER ================= */
 function CreateUser({ users, usersSearch, setUsersSearch, onSubmit, tableRef, onCopy, onCSV, onPrint, editingUserId, editDraft, startEditUser, cancelEditUser, updateEditDraft, saveEditUser, deleteUser }) {
   const filtered = users.filter((u) => {
     if (!usersSearch) return true;
     const s = usersSearch.toLowerCase();
-    return u.name.toLowerCase().includes(s) || u.mobile.includes(s) || u.email.toLowerCase().includes(s) || u.hrms.toLowerCase().includes(s);
+    return u.name.toLowerCase().includes(s) || u.mobile.includes(s) || u.email.toLowerCase().includes(s);
   });
   return (
     <>
@@ -717,7 +775,6 @@ function CreateUser({ users, usersSearch, setUsersSearch, onSubmit, tableRef, on
         <form onSubmit={onSubmit}>
           <div className="form-grid">
             <div className="form-group"><label>Full Name <span className="req">*</span></label><input required name="name" placeholder="e.g. Anil Kumar Verma" /></div>
-            <div className="form-group"><label>HRMS / Employee ID <span className="req">*</span></label><input required name="hrms" placeholder="e.g. GRP13456" /></div>
             <div className="form-group"><label>Mobile Number <span className="req">*</span></label><input required name="mobile" maxLength={10} placeholder="10-digit mobile number" /></div>
             <div className="form-group"><label>Email ID</label><input type="email" name="email" placeholder="name@grp.gov.in" /></div>
             <div className="form-group"><label>Role <span className="req">*</span></label>
@@ -753,62 +810,29 @@ function CreateUser({ users, usersSearch, setUsersSearch, onSubmit, tableRef, on
           <button className="btn btn-sm" onClick={onPrint}><Icon name="print" /> PDF</button>
         </div>
         <div className="tbl-wrap"><table ref={tableRef}>
-          <thead><tr><th>HRMS ID</th><th>Name</th><th>Mobile</th><th>Email</th><th>Role</th><th>Zone/Div</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Role</th><th>Zone/Div</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
           <tbody>
-            {filtered.length ? filtered.map((u) => {
-              const isEditing = editingUserId === u.id;
-              if (isEditing) {
-                return (
-                  <tr key={u.id} className="edit-row">
-                    <td className="refno">{u.hrms}</td>
-                    <td><input className="cell-input" value={editDraft.name} onChange={(e) => updateEditDraft("name", e.target.value)} /></td>
-                    <td><input className="cell-input" maxLength={10} value={editDraft.mobile} onChange={(e) => updateEditDraft("mobile", e.target.value)} /></td>
-                    <td><input className="cell-input" value={editDraft.email} onChange={(e) => updateEditDraft("email", e.target.value)} /></td>
-                    <td>
-                      <select className="cell-input" value={editDraft.role} onChange={(e) => updateEditDraft("role", e.target.value)}>
-                        <option>GRP Inspector</option><option>Sub Inspector</option><option>Control Room Operator</option><option>Constable</option><option>Admin</option>
-                      </select>
-                    </td>
-                    <td style={{ display: "flex", gap: 4 }}>
-                      <select className="cell-input" style={{ width: 62 }} value={editDraft.zone} onChange={(e) => updateEditDraft("zone", e.target.value)}>
-                        {ZONES.map((z) => <option key={z}>{z}</option>)}
-                      </select>
-                      <input className="cell-input" style={{ width: 62 }} value={editDraft.division} onChange={(e) => updateEditDraft("division", e.target.value)} />
-                    </td>
-                    <td>
-                      <select className="cell-input" value={editDraft.status} onChange={(e) => updateEditDraft("status", e.target.value)}>
-                        <option>Active</option><option>Inactive</option>
-                      </select>
-                    </td>
-                    <td>{u.created}</td>
-                    <td style={{ display: "flex", gap: 6 }}>
-                      <button className="btn btn-sm btn-primary" onClick={saveEditUser}><Icon name="check" /></button>
-                      <button className="btn btn-sm btn-ghost" onClick={cancelEditUser}><Icon name="x" /></button>
-                    </td>
-                  </tr>
-                );
-              }
-              return (
-                <tr key={u.id}>
-                  <td className="refno">{u.hrms}</td>
-                  <td>{u.name}</td>
-                  <td>{u.mobile}</td>
-                  <td>{u.email}</td>
-                  <td>{u.role}</td>
-                  <td>{u.zone}/{u.division}</td>
-                  <td><span className={`badge ${u.status === "Active" ? "action" : "no-action"}`}><span className="badge-dot"></span>{u.status}</span></td>
-                  <td>{u.created}</td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    <button className="btn btn-sm btn-ghost" style={{ padding: 5 }} title="Edit user" onClick={() => startEditUser(u)}><Icon name="edit" /></button>
-                    <button className="btn btn-sm btn-ghost" style={{ padding: 5, color: "var(--red-500)" }} title="Remove user" onClick={() => deleteUser(u)}><Icon name="x" /></button>
-                  </td>
-                </tr>
-              );
-            }) : <tr><td colSpan={9}><div className="empty"><Icon name="users" /><div>No users found</div></div></td></tr>}
+            {filtered.length ? filtered.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td>
+                <td>{u.mobile}</td>
+                <td>{u.email}</td>
+                <td>{u.role}</td>
+                <td>{u.zone}/{u.division}</td>
+                <td><span className={`badge ${u.status === "Active" ? "action" : "no-action"}`}><span className="badge-dot"></span>{u.status}</span></td>
+                <td>{u.created}</td>
+                <td style={{ display: "flex", gap: 6 }}>
+                  <button className="btn btn-sm btn-ghost" style={{ padding: 5 }} title="Edit user" onClick={() => startEditUser(u)}><Icon name="edit" /></button>
+                  <button className="btn btn-sm btn-ghost" style={{ padding: 5, color: "var(--red-500)" }} title="Remove user" onClick={() => deleteUser(u)}><Icon name="x" /></button>
+                </td>
+              </tr>
+            )) : <tr><td colSpan={8}><div className="empty"><Icon name="users" /><div>No users found</div></div></td></tr>}
           </tbody>
         </table></div>
         <div className="pagination"><span>Showing 1 to {filtered.length} of {users.length} entries</span></div>
       </div>
+
+      <EditUserModal editDraft={editDraft} updateEditDraft={updateEditDraft} saveEditUser={saveEditUser} cancelEditUser={cancelEditUser} />
     </>
   );
 }
@@ -863,7 +887,7 @@ function Reports({ complaints, tableRef, onCopy, onCSV, onPrint }) {
       <div className="card card-pad">
         <div className="section-title"><Icon name="layers" /> Category-wise Complaint Report</div>
         <div className="tbl-wrap"><table ref={tableRef}>
-          <thead><tr><th>Category</th><th>Total</th><th>Pending</th><th>FIR Registered</th><th>Action Taken</th><th>No Action</th><th>% of Total</th></tr></thead>
+          <thead><tr><th>Category</th><th>Total</th><th>Pending</th><th>FIR Registered</th><th>Action Taken</th><th>Zero FIR Registered</th><th>% of Total</th></tr></thead>
           <tbody>
             {byCat.map((c) => {
               const items = complaints.filter((x) => x.category === c.cat);
@@ -1046,6 +1070,14 @@ function Style() {
 .grpc-root .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
 .grpc-root .empty{text-align:center;padding:46px 20px;color:var(--text-400);}
 .grpc-root .empty .icon{width:34px;height:34px;margin-bottom:10px;}
+.grpc-root .modal-overlay{position:fixed;inset:0;background:rgba(10,20,32,.55);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px;}
+.grpc-root .modal-card{background:var(--card);border-radius:12px;width:100%;max-width:620px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+.grpc-root .modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:2;}
+.grpc-root .modal-close{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--text-600);}
+.grpc-root .modal-close:hover{background:var(--slate-100);}
+.grpc-root .modal-body{padding:20px 22px;}
+.grpc-root .modal-divider{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text-600);text-transform:uppercase;letter-spacing:.4px;margin:20px 0 14px;padding-top:16px;border-top:1px dashed var(--border);}
+.grpc-root .modal-footer{display:flex;gap:10px;padding:16px 22px;border-top:1px solid var(--border);position:sticky;bottom:0;background:var(--card);}
 @media (max-width:900px){
   .grpc-root .metric-row{grid-template-columns:repeat(2,1fr);}
   .grpc-root .chart-row,.grpc-root .detail-grid,.grpc-root .two-col,.grpc-root .form-grid{grid-template-columns:1fr;}
